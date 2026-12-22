@@ -5,9 +5,10 @@
 
 import { MODES, type KeyLog, type Mode } from './core';
 
-interface GameBoards {
+export interface GameBoards {
   available: boolean;
   open(el: HTMLElement, tabs: { label: string; id: string; shared?: boolean }[], start?: string): void;
+  key(k: string): boolean;
 }
 
 /** What games/shared/online.js puts on window (the server's messages start with "k-"). */
@@ -59,29 +60,31 @@ function loadScript(src: string, prefix?: string): Promise<boolean> {
 export interface Site {
   onSite: boolean;
   postScore(message: string): void;
+  /** the site's leaderboard screen (games/shared/boards.js), once loaded; null without the site */
+  boards: Promise<GameBoards | null>;
   /** the online code, once it's loaded (null when there's no site) */
   online: Promise<Online | null>;
 }
 
+/** The leaderboard tabs: one per mode. */
+export const boardTabs = () => (Object.keys(MODES) as Mode[]).map((m) => ({ label: MODES[m].label, id: MODES[m].board }));
+
 export function connectSite(): Site {
   const page = sitePage();
   const post = (message: string) => page?.postMessage(message, location.origin);
-  if (!page) return { onSite: false, postScore: () => {}, online: Promise.resolve(null) };
+  if (!page) return { onSite: false, postScore: () => {}, boards: Promise.resolve(null), online: Promise.resolve(null) };
 
-  void loadScript('../shared/boards.js').then((ok) => {
-    const boards = (window as unknown as { gameBoards?: GameBoards }).gameBoards;
-    if (!ok || !boards?.available) return;
-    const btn = document.querySelector<HTMLElement>('#board-btn')!;
-    btn.hidden = false;
-    const popup = document.querySelector<HTMLElement>('#board-popup')!;
-    popup.addEventListener('toggle', (event) => {
-      if ((event as ToggleEvent).newState !== 'open') return;
-      const tabs = (Object.keys(MODES) as Mode[]).map((m) => ({ label: MODES[m].label, id: MODES[m].board }));
-      boards.open(document.querySelector<HTMLElement>('#board')!, tabs, popup.dataset.start || MODES.t60.board);
-    });
+  // the site's potato emoji, like the other games
+  const font = document.createElement('link');
+  font.rel = 'stylesheet';
+  font.href = '../shared/emoji.css';
+  document.head.appendChild(font);
+
+  const boards = loadScript('../shared/boards.js').then((ok) => {
+    const b = (window as unknown as { gameBoards?: GameBoards }).gameBoards;
+    return ok && b?.available ? b : null;
   });
-
   // the shared online code: the same connection, tickets and reconnecting as Minesweeper's races
   const online = loadScript('../shared/online.js', 'k').then((ok) => (ok ? ((window as unknown as { online?: Online }).online ?? null) : null));
-  return { onSite: true, postScore: post, online };
+  return { onSite: true, postScore: post, boards, online };
 }

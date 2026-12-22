@@ -4,47 +4,103 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Peel Typer</title>
-  <!-- Light or dark: the saved choice, else the device setting (same key as the portfolio site, "theme"). -->
-  <script>
-    (function () {
-      var t = null;
-      try { t = localStorage.getItem('theme'); } catch (e) {}
-      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      document.documentElement.dataset.theme = t;
-    })();
-  </script>
   <link rel="icon" href="favicon.svg">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap">
 </head>
-<body>
-  <main class="app">
-    <header class="top">
-      <h1><span class="logo" aria-hidden="true">🥔</span> Peel Typer</h1>
-      <button class="ghost" id="board-btn" popovertarget="board-popup" hidden>Leaderboard</button>
-    </header>
+<body data-state="menu">
+  <!-- The top bar: the menus as tabs, like Minesweeper and Potato Stack -->
+  <nav class="topbar" aria-label="Peel Typer">
+    <button type="button" class="tb-brand" data-tab="home" title="Home"><span class="tb-logo" aria-hidden="true">🥔</span><span class="tb-word">PEEL TYPER</span></button>
+    <div class="tb-tabs">
+      <button type="button" class="tb-tab" data-tab="solo">Solo</button>
+      <button type="button" class="tb-tab" data-tab="online" id="tab-online" hidden>Online</button>
+      <button type="button" class="tb-tab" data-tab="boards" id="tab-boards" hidden><span class="tb-long">Leaderboards</span><span class="tb-short">Top</span></button>
+    </div>
+  </nav>
 
-    <!-- Menu -->
-    <section id="menu" class="screen">
-      <p class="lead">Type the potato sentences as fast and as cleanly as you can.</p>
-      <h2>Solo</h2>
-      <div class="modes">
-        <button class="mode" data-mode="t30"><b>30 seconds</b><span>Type as much as you can</span></button>
-        <button class="mode" data-mode="t60"><b>60 seconds</b><span>The classic test</span></button>
-        <button class="mode" data-mode="sack"><b>Sack</b><span>One passage, as fast as you can</span></button>
-      </div>
-      <div id="online-menu" hidden>
-        <h2>Online 1v1</h2>
-        <div class="modes">
-          <button class="mode" id="rated-btn"><b>Rated race</b><span>Matchmaking, with ranks and leagues</span></button>
-          <button class="mode" id="invite-btn"><b>Race a friend</b><span>Send them a link</span></button>
+  <!-- The menus: the whole window under the top bar, letters and potatoes falling behind -->
+  <div id="menus">
+    <canvas id="menu-fall" aria-hidden="true"></canvas>
+    <div class="menu-stage">
+
+      <div class="screen home sq-screen" data-screen="home">
+        <h1 class="menu-logo">PEEL TYPER</h1>
+        <p class="menu-sub" id="best-line">Type the potato sentences as fast and as cleanly as you can.</p>
+        <div class="sq-row">
+          <button type="button" class="sq-btn" data-go="online" data-key="2" data-shape="key" id="home-online" hidden><span class="sq"><i></i><i></i><i></i><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><circle cx="18" cy="17" r="5.5"/><path d="M7 37a11 11 0 0 1 22 0z"/><circle cx="32" cy="15" r="4.5"/><path d="M29 25.5A9 9 0 0 1 41 34h-9"/></svg></span><span class="name">Online <kbd>2</kbd></span><span class="about">1v1 races: ranked, or with a friend</span></button>
+          <button type="button" class="sq-btn big" data-go="solo" data-key="1" data-shape="potato"><span class="sq"><i></i><i></i><i></i><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M18 12 37 24 18 36z"/></svg></span><span class="name">Solo <kbd>1</kbd></span><span class="about">30 seconds, 60 seconds, or a whole sack</span></button>
+          <button type="button" class="sq-btn" data-go="boards" data-key="l" data-shape="key" id="home-boards" hidden><span class="sq"><i></i><i></i><i></i><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M16 9h16v9a8 8 0 0 1-16 0z"/><path d="M16 12h-5a5 5 0 0 0 5.5 7M32 12h5a5 5 0 0 1-5.5 7M24 26v6M18 32h12v6H18z"/></svg></span><span class="name">Leaderboards <kbd>L</kbd></span><span class="about">The fastest typists in every mode</span></button>
         </div>
-        <p class="note">Races are best of 3: the first to type the whole passage wins the round.</p>
+        <dl class="help">
+          <dt><kbd>Tab</kbd></dt><dd>Start the run again</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Back to the menu</dd>
+          <dt><kbd>Backspace</kbd></dt><dd>Fix a mistake (red letters)</dd>
+        </dl>
       </div>
-      <p class="note" id="best-line"></p>
-    </section>
 
-    <!-- Typing (solo and online) -->
-    <section id="play" class="screen" hidden>
+      <div class="screen solo sheet" data-screen="solo">
+        <button type="button" class="back" data-go="home">Back <kbd>Esc</kbd></button>
+        <p class="crumbs">Peel Typer › Solo</p>
+        <h2>SOLO</h2>
+        <div class="levels">
+          <button type="button" class="level" data-mode="t30" data-key="1">30 seconds <kbd>1</kbd><small data-best="t30">Type as much as you can</small></button>
+          <button type="button" class="level" data-mode="t60" data-key="2">60 seconds <kbd>2</kbd><small data-best="t60">The classic test</small></button>
+          <button type="button" class="level wide" data-mode="sack" data-key="3">Sack <kbd>3</kbd><small data-best="sack">One passage, as fast as you can</small></button>
+        </div>
+        <button type="button" class="main" id="start-btn">▶ Start <kbd>Enter</kbd></button>
+        <p class="note">Mistakes turn red and need Backspace. Runs with 85% accuracy or more go on the leaderboard.</p>
+      </div>
+
+      <div class="screen online sq-screen" data-screen="online">
+        <p class="menu-title">Peel Typer › Online</p>
+        <p class="menu-sub">You both get the same passage at the same moment. First to the end wins the round; first to 2 rounds wins.</p>
+        <div class="sq-row">
+          <button type="button" class="sq-btn" id="rated-btn" data-key="1" data-shape="potato"><span class="sq"><i></i><i></i><i></i><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M9 9 31 31M27 35l8-8M33 33l6 6M39 9 17 31M13 27l8 8M15 33l-6 6"/></svg></span><span class="name">Ranked <kbd>1</kbd></span><span class="about">Race someone near your rank. Needs an account.</span></button>
+          <button type="button" class="sq-btn" id="invite-btn" data-key="2" data-shape="key"><span class="sq"><i></i><i></i><i></i><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M7 23 24 9l17 14"/><path d="M12 19v19h24V19"/><path d="M20.5 38v-10h7v10"/></svg></span><span class="name">Casual <kbd>2</kbd></span><span class="about">Race a friend: get a link to send them</span></button>
+        </div>
+        <button type="button" class="back" data-go="home">Back <kbd>Esc</kbd></button>
+      </div>
+
+      <div class="screen lobby sheet" data-screen="lobby">
+        <p class="crumbs" id="lobby-crumbs">Online</p>
+        <h2 id="lobby-title">ONLINE</h2>
+        <p id="lobby-text"></p>
+        <div id="invite-box" class="invite" hidden>
+          <input id="invite-link" readonly aria-label="Invite link">
+          <button type="button" id="copy-link">Copy link</button>
+        </div>
+        <div id="match-result" hidden>
+          <div class="big-score" id="match-verdict"></div>
+          <p id="match-detail"></p>
+          <p id="match-rating" class="rating-change"></p>
+        </div>
+        <button type="button" class="main" id="rematch-btn" hidden>Rematch <kbd>Enter</kbd></button>
+        <button type="button" id="leave-btn">Leave <kbd>Esc</kbd></button>
+      </div>
+
+      <div class="screen result sheet" data-screen="result">
+        <p class="crumbs" id="res-crumbs">Solo</p>
+        <h2>RESULT</h2>
+        <div class="big-wpm"><span id="res-wpm">0</span><small>words a minute</small></div>
+        <p class="res-line"><span id="res-acc"></span> · <span id="res-chars"></span></p>
+        <canvas id="spark" width="600" height="110" aria-label="Words a minute over the run"></canvas>
+        <p class="note" id="res-note"></p>
+        <button type="button" class="main" id="again-btn">↻ Again <kbd>Enter</kbd></button>
+        <button type="button" id="res-menu-btn">Menu <kbd>Esc</kbd></button>
+      </div>
+
+      <div class="screen boards sheet wide-sheet" data-screen="boards">
+        <button type="button" class="back" data-go="home">Back <kbd>Esc</kbd></button>
+        <p class="crumbs">Peel Typer › Leaderboards</p>
+        <h2>LEADERBOARDS</h2>
+        <div id="board"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Typing: solo runs and online races -->
+  <main id="game">
+    <div class="game-col">
       <div id="race-head" hidden>
         <div class="race-score"><span id="race-round"></span><span id="race-score"></span></div>
         <div class="track">
@@ -53,9 +109,9 @@
         </div>
       </div>
       <div class="stats">
-        <div><span class="stat" id="stat-time">0</span><small id="stat-time-label">seconds</small></div>
-        <div><span class="stat" id="stat-wpm">0</span><small>words a minute</small></div>
-        <div><span class="stat" id="stat-acc">100%</span><small>accuracy</small></div>
+        <div class="stat-box"><span class="stat" id="stat-time">0</span><small id="stat-time-label">seconds</small></div>
+        <div class="stat-box"><span class="stat" id="stat-wpm">0</span><small>wpm</small></div>
+        <div class="stat-box"><span class="stat" id="stat-acc">100%</span><small>accuracy</small></div>
       </div>
       <div class="passage-box" id="passage-box">
         <div class="passage" id="passage"></div>
@@ -63,51 +119,12 @@
       </div>
       <input id="keys" class="keys" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type here">
       <p class="hint" id="hint">Start typing: the clock starts with your first key.</p>
-      <div class="row">
-        <button class="ghost" id="restart-btn">Restart <kbd>Tab</kbd></button>
-        <button class="ghost" id="menu-btn">Menu <kbd>Esc</kbd></button>
+      <div class="game-buttons">
+        <button type="button" id="restart-btn">↻ Restart <kbd>Tab</kbd></button>
+        <button type="button" id="menu-btn">Menu <kbd>Esc</kbd></button>
       </div>
-    </section>
-
-    <!-- Results of a solo run -->
-    <section id="result" class="screen" hidden>
-      <div class="big"><span id="res-wpm">0</span><small>words a minute</small></div>
-      <div class="res-line"><span id="res-acc"></span> · <span id="res-chars"></span> · <span id="res-mode"></span></div>
-      <canvas id="spark" width="600" height="120" aria-label="Words a minute over the run"></canvas>
-      <p class="note" id="res-note"></p>
-      <div class="row">
-        <button id="again-btn">Again <kbd>Enter</kbd></button>
-        <button class="ghost" id="res-menu-btn">Menu <kbd>Esc</kbd></button>
-      </div>
-    </section>
-
-    <!-- Online: waiting, searching, results -->
-    <section id="lobby" class="screen" hidden>
-      <h2 id="lobby-title">Online</h2>
-      <p id="lobby-text"></p>
-      <div id="invite-box" class="invite" hidden>
-        <input id="invite-link" readonly aria-label="Invite link">
-        <button id="copy-link">Copy link</button>
-      </div>
-      <div id="match-result" hidden>
-        <div class="big"><span id="match-verdict"></span></div>
-        <p id="match-detail"></p>
-        <p id="match-rating" class="rating-change"></p>
-      </div>
-      <div class="row">
-        <button id="rematch-btn" hidden>Rematch</button>
-        <button class="ghost" id="leave-btn">Leave</button>
-      </div>
-    </section>
-  </main>
-
-  <div id="board-popup" class="popup" popover>
-    <div class="popup-head">
-      <h2>Leaderboard</h2>
-      <button class="ghost" popovertarget="board-popup" popovertargetaction="hide" aria-label="Close">✕</button>
     </div>
-    <div id="board"></div>
-  </div>
+  </main>
 
   <script type="module" src="/src/main.ts"></script>
 </body>

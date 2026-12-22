@@ -1,18 +1,36 @@
 import './style.css';
 import { MAX_LOG_KEYS, MIN_ACCURACY, MODES, Typing, modePassage, replayRun, wpm, type KeyLog, type Mode } from './core';
+import { startFall } from './fall';
 import { startRace } from './race';
-import { connectSite, scoreMessage } from './site';
+import { boardTabs, connectSite, scoreMessage, type GameBoards } from './site';
 import { TypingView } from './view';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
-const screens = ['#menu', '#play', '#result', '#lobby'] as const;
-export function showScreen(id: (typeof screens)[number]): void {
-  for (const s of screens) $(s).hidden = s !== id;
+
+// ── Screens: the menus (each a .screen) and the game itself ──
+
+export type Screen = 'home' | 'solo' | 'online' | 'lobby' | 'result' | 'boards' | 'play';
+let current: Screen = 'home';
+const fall = startFall($<HTMLCanvasElement>('#menu-fall'));
+/** which top-bar tab each screen belongs to */
+const TAB_OF: Partial<Record<Screen, string>> = { solo: 'solo', result: 'solo', online: 'online', lobby: 'online', boards: 'boards' };
+
+export function showScreen(name: Screen): void {
+  current = name;
+  const inMenus = name !== 'play';
+  document.body.dataset.state = inMenus ? 'menu' : 'play';
+  for (const s of document.querySelectorAll<HTMLElement>('#menus .screen')) s.classList.toggle('is-on', s.dataset.screen === name);
+  for (const t of document.querySelectorAll<HTMLElement>('.tb-tab')) t.classList.toggle('is-on', t.dataset.tab === (TAB_OF[name] ?? (name === 'play' ? (race?.active() ? 'online' : 'solo') : '')));
+  fall.run(inMenus);
+  if (inMenus) $('#menus').scrollTop = 0;
+  if (name === 'solo') showSolo();
+  if (name === 'boards') openBoards();
 }
 
 const site = connectSite();
 const view = new TypingView();
 const BEST_KEY = 'peel-typer-best';
+const MODE_KEY = 'peel-typer-mode';
 
 // ── A solo run ───────────────────────────────────────────
 
@@ -30,23 +48,49 @@ interface Run {
 
 let run: Run | null = null;
 let ticker = 0;
-let lastMode: Mode = 't60';
+let mode: Mode = (() => {
+  try {
+    const m = localStorage.getItem(MODE_KEY) as Mode | null;
+    return m && m in MODES ? m : 't60';
+  } catch {
+    return 't60';
+  }
+})();
 
 function newSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0];
 }
 
-export function startSolo(mode: Mode): void {
-  stopRace?.();
-  lastMode = mode;
+function pickMode(m: Mode): void {
+  mode = m;
+  try {
+    localStorage.setItem(MODE_KEY, m);
+  } catch {
+    // fine
+  }
+  for (const b of document.querySelectorAll<HTMLElement>('.level[data-mode]')) b.classList.toggle('on', b.dataset.mode === m);
+}
+
+function showSolo(): void {
+  pickMode(mode);
+  const b = bests();
+  for (const el of document.querySelectorAll<HTMLElement>('[data-best]')) {
+    const m = el.dataset.best as Mode;
+    el.textContent = b[m] ? `Your best: ${b[m]} wpm` : el.dataset.about ?? el.textContent ?? '';
+  }
+}
+
+export function startSolo(m: Mode = mode): void {
+  race?.stop();
+  pickMode(m);
   const seed = newSeed();
-  run = { mode, seed, typing: new Typing(modePassage(mode, seed)), startedAt: null, keys: '', times: [], samples: [], over: false };
+  run = { mode: m, seed, typing: new Typing(modePassage(m, seed)), startedAt: null, keys: '', times: [], samples: [], over: false };
   $('#race-head').hidden = true;
   $('#restart-btn').hidden = false;
   $('#countdown').hidden = true;
   $('#hint').textContent = 'Start typing: the clock starts with your first key.';
-  $('#stat-time-label').textContent = MODES[mode].ms ? 'seconds left' : 'seconds';
-  showScreen('#play');
+  $('#stat-time-label').textContent = MODES[m].ms ? 'seconds left' : 'seconds';
+  showScreen('play');
   view.show(run.typing);
   view.accepting = true;
   view.onKey = soloKey;
@@ -109,23 +153,22 @@ function finish(): void {
   const limit = MODES[r.mode].ms;
   const ms = limit ?? (r.times[r.times.length - 1] || 1);
   const result = 'problem' in checked ? { wpm: wpm(r.typing.correct, ms), accuracy: r.typing.accuracy } : checked;
+  const best = bests()[r.mode] ?? 0;
   showResult(r, result.wpm, result.accuracy, ms);
 
   const note = $('#res-note');
   note.textContent = '';
   if ('problem' in checked) {
-    note.textContent =
-      checked.problem === 'too-even' || checked.problem === 'too-fast'
-        ? 'This run doesn’t look like a person typing, so it can’t go on the leaderboard.'
-        : '';
+    if (checked.problem === 'too-even' || checked.problem === 'too-fast') note.textContent = 'This run doesn’t look like a person typing, so it can’t go on the leaderboard.';
     return;
   }
+  const record = checked.wpm > best && best > 0 ? 'A new best! ' : '';
   if (checked.accuracy < MIN_ACCURACY) {
-    note.textContent = `Runs reach the leaderboard with ${MIN_ACCURACY}% accuracy or more.`;
+    note.textContent = `${record}Runs reach the leaderboard with ${MIN_ACCURACY}% accuracy or more.`;
   } else if (site.onSite) {
     site.postScore(scoreMessage(r.mode, checked.wpm, checked.accuracy, log));
-    note.textContent = 'Sent to the leaderboard.';
-  }
+    note.textContent = `${record}Sent to the leaderboard.`;
+  } else note.textContent = record;
   saveBest(r.mode, checked.wpm);
 }
 
@@ -133,9 +176,9 @@ function showResult(r: Run, w: number, accuracy: number, ms: number): void {
   $('#res-wpm').textContent = String(w);
   $('#res-acc').textContent = `${accuracy}% accuracy`;
   $('#res-chars').textContent = `${r.typing.correct} letters in ${(ms / 1000).toFixed(1)} s`;
-  $('#res-mode').textContent = MODES[r.mode].label;
-  $('#board-popup').dataset.start = MODES[r.mode].board;
-  showScreen('#result');
+  $('#res-crumbs').textContent = `Solo › ${MODES[r.mode].label}`;
+  boardStart = MODES[r.mode].board;
+  showScreen('result');
   drawSpark(r.samples.length ? r.samples : [w]);
   $('#again-btn').focus();
 }
@@ -143,24 +186,31 @@ function showResult(r: Run, w: number, accuracy: number, ms: number): void {
 function drawSpark(samples: number[]): void {
   const canvas = $<HTMLCanvasElement>('#spark');
   const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth || 600;
-  const h = canvas.clientHeight || 120;
+  const w = canvas.clientWidth || 340;
+  const h = canvas.clientHeight || 110;
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
   const g = canvas.getContext('2d')!;
   g.scale(dpr, dpr);
   const css = getComputedStyle(document.documentElement);
   const max = Math.max(20, ...samples) * 1.15;
-  const pad = 14;
+  const pad = 12;
   const x = (i: number) => pad + (samples.length < 2 ? (w - 2 * pad) / 2 : (i / (samples.length - 1)) * (w - 2 * pad));
   const y = (v: number) => h - pad - (v / max) * (h - 2 * pad);
-  g.strokeStyle = css.getPropertyValue('--border');
-  g.lineWidth = 1;
-  g.beginPath();
-  g.moveTo(pad, h - pad);
-  g.lineTo(w - pad, h - pad);
-  g.stroke();
-  g.strokeStyle = css.getPropertyValue('--accent');
+  const accent = css.getPropertyValue('--accent').trim() || '#ffa940';
+  // a soft fill under the line
+  if (samples.length > 1) {
+    const fill = g.createLinearGradient(0, pad, 0, h);
+    fill.addColorStop(0, `${accent}55`);
+    fill.addColorStop(1, `${accent}00`);
+    g.fillStyle = fill;
+    g.beginPath();
+    g.moveTo(x(0), h - pad);
+    samples.forEach((v, i) => g.lineTo(x(i), y(v)));
+    g.lineTo(x(samples.length - 1), h - pad);
+    g.fill();
+  }
+  g.strokeStyle = accent;
   g.lineWidth = 3;
   g.lineJoin = 'round';
   g.beginPath();
@@ -178,66 +228,109 @@ function bests(): Partial<Record<Mode, number>> {
     return {};
   }
 }
-function saveBest(mode: Mode, w: number): void {
+function saveBest(m: Mode, w: number): void {
   const b = bests();
-  if ((b[mode] ?? 0) >= w) return;
-  b[mode] = w;
+  if ((b[m] ?? 0) >= w) return;
+  b[m] = w;
   try {
     localStorage.setItem(BEST_KEY, JSON.stringify(b));
   } catch {
     // fine
   }
-  showBests();
-}
-function showBests(): void {
-  const b = bests();
-  const parts = (Object.keys(MODES) as Mode[]).filter((m) => b[m]).map((m) => `${MODES[m].label}: ${b[m]} wpm`);
-  $('#best-line').textContent = parts.length ? `Your best here: ${parts.join(' · ')}` : '';
 }
 
-// ── Menu and keys ────────────────────────────────────────
+// ── Leaderboards (on the site) ───────────────────────────
 
-export function toMenu(): void {
-  stopRace?.();
+let boards: GameBoards | null = null;
+let boardStart = MODES.t60.board;
+function openBoards(): void {
+  if (boards) boards.open($('#board'), boardTabs(), boardStart);
+}
+void site.boards.then((b) => {
+  boards = b;
+  if (!b) return;
+  $('#tab-boards').hidden = false;
+  $('#home-boards').hidden = false;
+});
+
+// ── Menus, buttons and keys ──────────────────────────────
+
+export function toMenu(screen: Screen = 'solo'): void {
+  race?.stop();
   run = null;
   view.accepting = false;
   clearInterval(ticker);
-  showScreen('#menu');
-  showBests();
+  showScreen(screen);
 }
 
-for (const btn of document.querySelectorAll<HTMLButtonElement>('.mode[data-mode]')) {
-  btn.addEventListener('click', () => startSolo(btn.dataset.mode as Mode));
+for (const b of document.querySelectorAll<HTMLElement>('[data-best]')) b.dataset.about = b.textContent ?? '';
+for (const btn of document.querySelectorAll<HTMLElement>('[data-tab]')) {
+  btn.addEventListener('click', () => {
+    if (current === 'lobby' || (current === 'play' && race?.active())) return; // finish or leave the race first
+    toMenu(btn.dataset.tab as Screen);
+  });
 }
-$('#restart-btn').addEventListener('click', () => startSolo(lastMode));
-$('#menu-btn').addEventListener('click', toMenu);
-$('#again-btn').addEventListener('click', () => startSolo(lastMode));
-$('#res-menu-btn').addEventListener('click', toMenu);
+for (const btn of document.querySelectorAll<HTMLElement>('[data-go]')) btn.addEventListener('click', () => showScreen(btn.dataset.go as Screen));
+for (const btn of document.querySelectorAll<HTMLElement>('.level[data-mode]')) {
+  btn.addEventListener('click', () => pickMode(btn.dataset.mode as Mode));
+  btn.addEventListener('dblclick', () => startSolo(btn.dataset.mode as Mode));
+}
+$('#start-btn').addEventListener('click', () => startSolo());
+$('#restart-btn').addEventListener('click', () => startSolo(run?.mode ?? mode));
+$('#menu-btn').addEventListener('click', () => (race?.active() ? race.leave() : toMenu()));
+$('#again-btn').addEventListener('click', () => startSolo());
+$('#res-menu-btn').addEventListener('click', () => toMenu('solo'));
+
+/** the button with data-key k on the screen shown */
+const keyButton = (k: string) => document.querySelector<HTMLElement>(`#menus .screen.is-on [data-key="${k}"]:not([hidden])`);
 
 document.addEventListener('keydown', (e) => {
-  if (document.querySelector('#board-popup:popover-open')) return;
-  const playing = !$('#play').hidden;
-  if (e.key === 'Tab' && playing && run) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (current === 'play') {
+    if (e.key === 'Tab' && run) {
+      e.preventDefault();
+      startSolo(run.mode);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      if (race?.active()) race.leave();
+      else toMenu('solo');
+    }
+    return;
+  }
+  if (document.activeElement instanceof HTMLInputElement) return;
+  if (current === 'boards' && boards?.key(e.key)) {
     e.preventDefault();
-    startSolo(lastMode);
-  } else if (e.key === 'Escape' && (playing || !$('#result').hidden) && run) {
+    return;
+  }
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === 'Escape') {
     e.preventDefault();
-    toMenu();
-  } else if (e.key === 'Enter' && !$('#result').hidden) {
+    if (current === 'lobby') race?.leave();
+    else if (current === 'result') toMenu('solo');
+    else if (current !== 'home') showScreen('home');
+  } else if (k === 'Enter') {
+    if (document.activeElement instanceof HTMLButtonElement && document.activeElement.closest('.screen.is-on')) return; // the button itself
     e.preventDefault();
-    startSolo(lastMode);
+    if (current === 'solo' || current === 'result') startSolo();
+    else if (current === 'lobby' && !$('#rematch-btn').hidden) $('#rematch-btn').click();
+  } else {
+    const btn = keyButton(k);
+    if (btn) {
+      e.preventDefault();
+      btn.click();
+    }
   }
 });
 
 // ── Online races ─────────────────────────────────────────
 
-let stopRace: (() => void) | null = null;
+let race: ReturnType<typeof startRace> | null = null;
 
 void site.online.then((online) => {
   if (!online) return;
-  $('#online-menu').hidden = false;
-  const race = startRace(online, view, { showScreen, toMenu, stopSolo });
-  stopRace = race.stop;
+  $('#tab-online').hidden = false;
+  $('#home-online').hidden = false;
+  race = startRace(online, view, { showScreen, toMenu, stopSolo });
   $('#rated-btn').addEventListener('click', race.rated);
   $('#invite-btn').addEventListener('click', race.invite);
   if (online.linkedId) race.join(online.linkedId);
@@ -248,4 +341,4 @@ function stopSolo(): void {
   clearInterval(ticker);
 }
 
-showBests();
+showScreen('home');
