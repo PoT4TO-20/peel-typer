@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Peel Typer</title>
+  <!-- Light or dark: the saved choice, else the device setting (same key as the portfolio site, "theme"). -->
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <h1><span class="logo" aria-hidden="true">🥔</span> Peel Typer</h1>
+      <button class="ghost" id="board-btn" popovertarget="board-popup" hidden>Leaderboard</button>
+    </header>
+
+    <!-- Menu -->
+    <section id="menu" class="screen">
+      <p class="lead">Type the potato sentences as fast and as cleanly as you can.</p>
+      <h2>Solo</h2>
+      <div class="modes">
+        <button class="mode" data-mode="t30"><b>30 seconds</b><span>Type as much as you can</span></button>
+        <button class="mode" data-mode="t60"><b>60 seconds</b><span>The classic test</span></button>
+        <button class="mode" data-mode="sack"><b>Sack</b><span>One passage, as fast as you can</span></button>
+      </div>
+      <div id="online-menu" hidden>
+        <h2>Online 1v1</h2>
+        <div class="modes">
+          <button class="mode" id="rated-btn"><b>Rated race</b><span>Matchmaking, with ranks and leagues</span></button>
+          <button class="mode" id="invite-btn"><b>Race a friend</b><span>Send them a link</span></button>
+        </div>
+        <p class="note">Races are best of 3: the first to type the whole passage wins the round.</p>
+      </div>
+      <p class="note" id="best-line"></p>
+    </section>
+
+    <!-- Typing (solo and online) -->
+    <section id="play" class="screen" hidden>
+      <div id="race-head" hidden>
+        <div class="race-score"><span id="race-round"></span><span id="race-score"></span></div>
+        <div class="track">
+          <div class="lane"><span class="lane-name" id="lane-name-0"></span><span class="road"><span class="runner" id="runner-0">🥔</span></span></div>
+          <div class="lane"><span class="lane-name" id="lane-name-1"></span><span class="road"><span class="runner" id="runner-1">🥔</span></span></div>
+        </div>
+      </div>
+      <div class="stats">
+        <div><span class="stat" id="stat-time">0</span><small id="stat-time-label">seconds</small></div>
+        <div><span class="stat" id="stat-wpm">0</span><small>words a minute</small></div>
+        <div><span class="stat" id="stat-acc">100%</span><small>accuracy</small></div>
+      </div>
+      <div class="passage-box" id="passage-box">
+        <div class="passage" id="passage"></div>
+        <div class="countdown" id="countdown" hidden></div>
+      </div>
+      <input id="keys" class="keys" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Type here">
+      <p class="hint" id="hint">Start typing: the clock starts with your first key.</p>
+      <div class="row">
+        <button class="ghost" id="restart-btn">Restart <kbd>Tab</kbd></button>
+        <button class="ghost" id="menu-btn">Menu <kbd>Esc</kbd></button>
+      </div>
+    </section>
+
+    <!-- Results of a solo run -->
+    <section id="result" class="screen" hidden>
+      <div class="big"><span id="res-wpm">0</span><small>words a minute</small></div>
+      <div class="res-line"><span id="res-acc"></span> · <span id="res-chars"></span> · <span id="res-mode"></span></div>
+      <canvas id="spark" width="600" height="120" aria-label="Words a minute over the run"></canvas>
+      <p class="note" id="res-note"></p>
+      <div class="row">
+        <button id="again-btn">Again <kbd>Enter</kbd></button>
+        <button class="ghost" id="res-menu-btn">Menu <kbd>Esc</kbd></button>
+      </div>
+    </section>
+
+    <!-- Online: waiting, searching, results -->
+    <section id="lobby" class="screen" hidden>
+      <h2 id="lobby-title">Online</h2>
+      <p id="lobby-text"></p>
+      <div id="invite-box" class="invite" hidden>
+        <input id="invite-link" readonly aria-label="Invite link">
+        <button id="copy-link">Copy link</button>
+      </div>
+      <div id="match-result" hidden>
+        <div class="big"><span id="match-verdict"></span></div>
+        <p id="match-detail"></p>
+        <p id="match-rating" class="rating-change"></p>
+      </div>
+      <div class="row">
+        <button id="rematch-btn" hidden>Rematch</button>
+        <button class="ghost" id="leave-btn">Leave</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="board-popup" class="popup" popover>
+    <div class="popup-head">
+      <h2>Leaderboard</h2>
+      <button class="ghost" popovertarget="board-popup" popovertargetaction="hide" aria-label="Close">✕</button>
+    </div>
+    <div id="board"></div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<!-- The site's cover for the game (1600 × 1000). Open it in Chrome and capture it as
+     site/cover.webp (the repo's cover is a capture of this page). -->
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=JetBrains+Mono:wght@700&display=swap">
+<style>
+  html, body { margin: 0; background: #1c1410; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1600" height="1000"></canvas>
+<script>
+(async function () {
+  await document.fonts.load('700 40px "JetBrains Mono"');
+  await document.fonts.load('600 40px Fredoka');
+  const c = document.getElementById('c');
+  const g = c.getContext('2d');
+  const W = 1600, H = 1000, CX = 800, CY = 470;
+
+  // a warm burst
+  const bg = g.createRadialGradient(CX, CY, 40, CX, CY, 1000);
+  bg.addColorStop(0, '#f39a3a');
+  bg.addColorStop(0.35, '#8a3f12');
+  bg.addColorStop(1, '#1c0d06');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, W, H);
+  g.save();
+  g.translate(CX, CY);
+  for (let i = 0; i < 36; i++) {
+    g.rotate((Math.PI * 2) / 36);
+    g.fillStyle = i % 2 ? 'rgba(255,190,110,0.07)' : 'rgba(0,0,0,0.06)';
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(1400, -60);
+    g.lineTo(1400, 60);
+    g.fill();
+  }
+  g.restore();
+
+  // flecks of light
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 90; i++) {
+    const x = rnd() * W, y = rnd() * H, s = 3 + rnd() * 7;
+    g.fillStyle = `rgba(255, ${190 + rnd() * 50}, 90, ${0.25 + rnd() * 0.5})`;
+    g.fillRect(x, y, s, s);
+  }
+
+  // speed lines behind the potato, to the left
+  g.strokeStyle = 'rgba(255, 220, 160, 0.35)';
+  g.lineCap = 'round';
+  for (let i = 0; i < 9; i++) {
+    const y = CY - 150 + i * 38;
+    g.lineWidth = 6 + (i % 3) * 3;
+    g.beginPath();
+    g.moveTo(220 + (i % 4) * 50, y);
+    g.lineTo(540 - (i % 3) * 30, y);
+    g.stroke();
+  }
+
+  // a pixel potato, running
+  const P = 22; // pixel size
+  const potato = [
+    '.....######.....',
+    '...##########...',
+    '..############..',
+    '.##############.',
+    '.##############.',
+    '################',
+    '################',
+    '################',
+    '################',
+    '.##############.',
+    '.##############.',
+    '..############..',
+    '...##########...',
+    '.....######.....',
+  ];
+  const ox = CX - 8 * P, oy = CY - 7 * P - 40;
+  g.save();
+  g.shadowColor = 'rgba(0,0,0,0.45)';
+  g.shadowBlur = 40;
+  g.shadowOffsetY = 18;
+  potato.forEach((row, r) => [...row].forEach((ch, col) => {
+    if (ch !== '#') return;
+    const light = (14 - r) / 14 * 0.6 + (16 - col) / 16 * 0.4;
+    const tone = Math.round(150 + light * 70);
+    g.fillStyle = `rgb(${tone + 30}, ${tone - 10}, ${tone - 80})`;
+    g.fillRect(ox + col * P, oy + r * P, P, P);
+  }));
+  g.restore();
+  // spots
+  g.fillStyle = '#7a4c22';
+  for (const [col, r] of [[4, 3], [11, 5], [6, 9], [12, 10], [3, 7]]) g.fillRect(ox + col * P, oy + r * P, P, P);
+  // a face, focused
+  g.fillStyle = '#2b1709';
+  g.fillRect(ox + 5 * P, oy + 5 * P, P, P * 2);
+  g.fillRect(ox + 10 * P, oy + 5 * P, P, P * 2);
+  g.fillRect(ox + 6 * P, oy + 9 * P, P * 4, P);
+  // a headband
+  g.fillStyle = '#d93b2b';
+  g.fillRect(ox + 1 * P, oy + 2 * P, 14 * P, P);
+  g.fillRect(ox - 2 * P, oy + 2 * P, 3 * P, P * 0.8);
+  g.fillRect(ox - 3 * P, oy + 3 * P, 2 * P, P * 0.8);
+
+  // keys
+  function key(x, y, label, w = 110, pressed = false) {
+    const h = 104;
+    g.save();
+    g.shadowColor = 'rgba(0,0,0,0.5)';
+    g.shadowBlur = 24;
+    g.shadowOffsetY = pressed ? 4 : 12;
+    g.fillStyle = '#4d2f1b';
+    roundRect(x, y + 12, w, h, 18);
+    g.fill();
+    g.restore();
+    const top = g.createLinearGradient(0, y, 0, y + h);
+    top.addColorStop(0, pressed ? '#ffcf8a' : '#fff4e2');
+    top.addColorStop(1, pressed ? '#f0a24e' : '#e9d2b4');
+    g.fillStyle = top;
+    roundRect(x, y + (pressed ? 8 : 0), w, h - 6, 18);
+    g.fill();
+    g.fillStyle = '#3a2210';
+    g.font = '700 50px "JetBrains Mono"';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(label, x + w / 2, y + (pressed ? 8 : 0) + (h - 6) / 2 + 2);
+  }
+  function roundRect(x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+  const keysY = 690;
+  const word = ['P', 'E', 'E', 'L'];
+  const kx = CX - (word.length * 130 - 20) / 2;
+  word.forEach((ch, i) => key(kx + i * 130, keysY, ch, 110, i === 2));
+  key(170, keysY + 40, 'T', 110);
+  key(1320, keysY + 40, 'Y', 110);
+
+  // the passage being typed
+  const line = 'The farmer peeled forty potatoes';
+  g.font = '700 46px "JetBrains Mono"';
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  const cw = g.measureText('M').width;
+  const lx = CX - (line.length * cw) / 2;
+  const ly = 150;
+  g.fillStyle = 'rgba(28, 13, 6, 0.55)';
+  roundRect(lx - 30, ly - 62, line.length * cw + 60, 92, 22);
+  g.fill();
+  [...line].forEach((ch, i) => {
+    g.fillStyle = i < 17 ? '#fff4e2' : i === 17 ? '#ff6b5b' : 'rgba(255, 228, 196, 0.45)';
+    if (i === 17) {
+      g.fillStyle = 'rgba(255, 90, 70, 0.35)';
+      g.fillRect(lx + i * cw, ly - 44, cw, 58);
+      g.fillStyle = '#ffb3a8';
+    }
+    g.fillText(ch, lx + i * cw, ly);
+  });
+  g.fillStyle = '#ffcf8a';
+  g.fillRect(lx + 18 * cw - 2, ly - 46, 5, 62);
+
+  // words a minute
+  g.font = '600 64px Fredoka';
+  g.textAlign = 'center';
+  g.fillStyle = '#ffe3b8';
+  g.fillText('82 wpm', 1250, 520);
+  g.font = '600 34px Fredoka';
+  g.fillStyle = 'rgba(255, 227, 184, 0.75)';
+  g.fillText('98% accuracy', 1250, 568);
+  document.title = 'ready';
+})();
+</script>
+</body>
+</html>

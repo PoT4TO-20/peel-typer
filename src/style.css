@@ -1,0 +1,150 @@
+:root {
+  color-scheme: light;
+  --bg: #fdf3e7;
+  --panel: #fffaf3;
+  --card: #ffffff;
+  --text: #4a2c17;
+  --muted: #80624b;
+  --accent: #d9822b;
+  --accent-text: #9f5410;
+  --accent-ink: #241005;
+  --button: #a85a15;
+  --button-hover: #8c4a0c;
+  --border: #ecd9c3;
+  --ok: #4a2c17;
+  --todo: #b59c86;
+  --bad: #c62828;
+  --bad-bg: #fdecea;
+  --track: #f3e3cf;
+  --shadow: rgba(74, 44, 23, 0.18);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1c1410;
+  --panel: #281d17;
+  --card: #33261e;
+  --text: #f6e8d8;
+  --muted: #bda48f;
+  --accent-text: #f5ab5c;
+  --border: #4c392c;
+  --ok: #f6e8d8;
+  --todo: #7d6655;
+  --bad: #ff8a80;
+  --bad-bg: #4b211d;
+  --track: #33261e;
+  --shadow: rgba(0, 0, 0, 0.5);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: "Fredoka", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+[hidden] { display: none !important; }
+.app { max-width: 860px; margin: 0 auto; padding: 18px 18px 28px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+h1 { margin: 0; font-size: 28px; font-weight: 600; }
+h2 { margin: 20px 0 8px; font-size: 15px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.lead { margin: 4px 0 0; color: var(--muted); }
+.note { color: var(--muted); font-size: 14px; }
+
+button {
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  border-radius: 10px;
+  padding: 9px 16px;
+  background: var(--button);
+  color: #fff;
+  cursor: pointer;
+}
+button:hover { background: var(--button-hover); }
+button:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+button.ghost { background: transparent; color: var(--accent-text); border: 2px solid var(--border); }
+button.ghost:hover { background: var(--panel); }
+kbd { font-family: "JetBrains Mono", monospace; font-size: 11px; opacity: 0.75; margin-left: 4px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
+.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.mode {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  padding: 14px 16px; text-align: left;
+  background: var(--card); color: var(--text);
+  border: 2px solid var(--border); box-shadow: 0 2px 6px var(--shadow);
+}
+.mode:hover { background: var(--panel); border-color: var(--accent); }
+.mode b { font-size: 18px; }
+.mode span { font-size: 13px; font-weight: 400; color: var(--muted); }
+
+/* typing */
+.stats { display: flex; gap: 28px; margin: 14px 0 10px; }
+.stats div { display: flex; flex-direction: column; }
+.stat { font-size: 30px; font-weight: 600; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.stats small { font-size: 12px; color: var(--muted); }
+.passage-box {
+  position: relative;
+  background: var(--panel);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 18px;
+  cursor: text;
+}
+.passage-box.focused { border-color: var(--accent); }
+.passage {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 22px;
+  line-height: 1.7;
+  height: calc(1.7em * 3);
+  overflow: hidden;
+  color: var(--todo);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  user-select: none;
+}
+.passage span.ok { color: var(--ok); }
+.passage span.bad { color: var(--bad); background: var(--bad-bg); border-radius: 3px; }
+.passage span.cur { box-shadow: inset 2px 0 0 var(--accent); animation: blink 1s steps(1) infinite; }
+.passage-box:not(.focused) .passage span.cur { animation: none; }
+@keyframes blink { 50% { box-shadow: none; } }
+.countdown {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  font-size: 64px; font-weight: 600; color: var(--accent-text);
+  background: color-mix(in srgb, var(--panel) 85%, transparent);
+  border-radius: 12px;
+}
+.keys { position: absolute; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; }
+.hint { color: var(--muted); font-size: 14px; min-height: 1.2em; }
+
+/* results */
+.big { display: flex; align-items: baseline; gap: 10px; margin-top: 16px; }
+.big span { font-size: 64px; font-weight: 600; color: var(--accent-text); line-height: 1; }
+.big small { font-size: 18px; color: var(--muted); }
+.res-line { margin: 6px 0 14px; color: var(--muted); }
+#spark { width: 100%; height: 120px; background: var(--panel); border: 2px solid var(--border); border-radius: 12px; }
+
+/* online */
+.race-score { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; margin: 8px 0 6px; }
+.track { display: grid; gap: 6px; }
+.lane { display: grid; grid-template-columns: minmax(0, 190px) 1fr; align-items: center; gap: 10px; }
+.lane-name { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.road { position: relative; height: 38px; background: var(--track); border-radius: 10px; overflow: hidden; }
+.road::after { content: '🏁'; position: absolute; right: 6px; top: 7px; font-size: 18px; }
+.runner { position: absolute; top: 4px; left: 0; font-size: 24px; transition: left 0.25s linear; }
+@media (max-width: 560px) { .lane { grid-template-columns: minmax(0, 110px) 1fr; } }
+.invite { display: flex; gap: 8px; margin: 10px 0; }
+.invite input { flex: 1; min-width: 0; font: inherit; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--border); background: var(--panel); color: var(--text); }
+.rating-change { font-weight: 600; color: var(--accent-text); }
+
+/* the leaderboard (games/shared/boards.js fills #board) */
+.popup { width: min(460px, calc(100vw - 24px)); border: 2px solid var(--border); border-radius: 16px; background: var(--card); color: var(--text); padding: 14px 16px 18px; }
+.popup::backdrop { background: rgba(0, 0, 0, 0.35); }
+.popup-head { display: flex; justify-content: space-between; align-items: center; }
+.popup-head h2 { margin: 0; }
+
+@media (max-width: 560px) {
+  .passage { font-size: 18px; }
+  .stats { gap: 18px; }
+  .stat { font-size: 24px; }
+}
