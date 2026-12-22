@@ -4,14 +4,15 @@
 
 import { Typing, wpm } from './core';
 import type { Online } from './site';
+import type { Screen } from './main';
 import type { TypingView } from './view';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 type Pair<T> = [T, T];
 
 interface Screens {
-  showScreen(id: '#menu' | '#play' | '#result' | '#lobby'): void;
-  toMenu(): void;
+  showScreen(name: Screen): void;
+  toMenu(screen?: Screen): void;
   stopSolo(): void;
 }
 
@@ -42,8 +43,9 @@ export function startRace(online: Online, view: TypingView, screens: Screens) {
   const nameOf = (s: 0 | 1) => names[s] ?? 'Waiting…';
 
   function lobby(title: string, text: string, opts: { invite?: boolean; result?: boolean; rematch?: boolean } = {}): void {
-    screens.showScreen('#lobby');
-    $('#lobby-title').textContent = title;
+    screens.showScreen('lobby');
+    $('#lobby-crumbs').textContent = `Online › ${rated ? 'Ranked' : 'Casual'}`;
+    $('#lobby-title').textContent = title.toUpperCase();
     $('#lobby-text').textContent = text;
     $('#invite-box').hidden = !opts.invite;
     $('#match-result').hidden = !opts.result;
@@ -63,18 +65,21 @@ export function startRace(online: Online, view: TypingView, screens: Screens) {
 
   function rated_(): void {
     begin();
+    rated = true;
     online.queue({});
-    lobby('Rated race', 'Looking for an opponent…');
+    lobby('Ranked race', 'Looking for an opponent…');
   }
 
   function invite(): void {
     begin();
+    rated = false;
     online.create({});
     lobby('Race a friend', 'Send this link to a friend. The race starts when they open it.', { invite: true });
   }
 
   function join(id: string): void {
     begin();
+    rated = false;
     online.join(id);
     lobby('Race a friend', 'Joining the race…');
   }
@@ -87,10 +92,11 @@ export function startRace(online: Online, view: TypingView, screens: Screens) {
     view.accepting = false;
   }
 
-  $('#leave-btn').addEventListener('click', () => {
+  function leave(): void {
     stop();
-    screens.toMenu();
-  });
+    screens.toMenu('online');
+  }
+  $('#leave-btn').addEventListener('click', leave);
   $('#rematch-btn').addEventListener('click', () => {
     online.send(JSON.stringify({ type: 'k-rematch' }));
     $('#lobby-text').textContent = 'Waiting for the other player to say yes…';
@@ -107,7 +113,7 @@ export function startRace(online: Online, view: TypingView, screens: Screens) {
     pos = [0, 0];
     sent = -1;
     goAt = performance.now() + msg.countdownMs;
-    screens.showScreen('#play');
+    screens.showScreen('play');
     $('#race-head').hidden = false;
     $('#restart-btn').hidden = true;
     $('#stat-time-label').textContent = 'seconds';
@@ -178,7 +184,7 @@ export function startRace(online: Online, view: TypingView, screens: Screens) {
   function handle(msg: any): void {
     switch (msg.type) {
       case 'conn':
-        if (msg.state === 'connecting' && msg.slow && $('#play').hidden) $('#lobby-text').textContent = 'Waking up the game server… this can take up to a minute.';
+        if (msg.state === 'connecting' && msg.slow && document.body.dataset.state !== 'play') $('#lobby-text').textContent = 'Waking up the game server… this can take up to a minute.';
         break;
       case 'k-queued':
         $('#lobby-text').textContent = `Looking for an opponent… (${msg.searching} searching)`;
@@ -190,13 +196,13 @@ export function startRace(online: Online, view: TypingView, screens: Screens) {
         ratings = msg.ratings;
         connected = msg.connected;
         score = msg.score;
-        if (msg.phase === 'waiting') lobby(rated ? 'Rated race' : 'Race a friend', 'Send this link to a friend. The race starts when they open it.', { invite: true });
+        if (msg.phase === 'waiting') lobby(rated ? 'Ranked race' : 'Race a friend', 'Send this link to a friend. The race starts when they open it.', { invite: true });
         break;
       case 'k-presence':
         names = msg.names;
         ratings = msg.ratings;
         connected = msg.connected;
-        if (!$('#play').hidden) drawHead();
+        if (document.body.dataset.state === 'play') drawHead();
         break;
       case 'k-start':
         startRound(msg);
@@ -247,5 +253,5 @@ export function startRace(online: Online, view: TypingView, screens: Screens) {
     }
   }
 
-  return { rated: rated_, invite, join, stop };
+  return { rated: rated_, invite, join, stop, leave, active: () => active && !over };
 }
