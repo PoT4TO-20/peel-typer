@@ -46,11 +46,12 @@ export function scoreMessage(mode: Mode, wpm: number, accuracy: number, log: Key
   return JSON.stringify({ type: 'score', board: boardOf(mode), value: wpm, extra: { acc: accuracy }, replay: log });
 }
 
-function loadScript(src: string, prefix?: string): Promise<boolean> {
+function loadScript(src: string, prefix?: string, data: Record<string, string> = {}): Promise<boolean> {
   return new Promise((resolve) => {
     const script = document.createElement('script');
     script.src = src;
     if (prefix) script.dataset.prefix = prefix;
+    Object.assign(script.dataset, data);
     script.addEventListener('load', () => resolve(true));
     script.addEventListener('error', () => resolve(false));
     document.head.appendChild(script);
@@ -79,6 +80,8 @@ export function connectSite(): Site {
   font.rel = 'stylesheet';
   font.href = '../shared/emoji.css';
   document.head.appendChild(font);
+  // at Christmas, snow behind the menus, as in the other games
+  void loadScript('../shared/season.js', undefined, { into: '#menus', after: '#menu-fall' });
 
   const boards = loadScript('../shared/boards.js').then((ok) => {
     const b = (window as unknown as { gameBoards?: GameBoards }).gameBoards;
