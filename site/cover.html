@@ -18,164 +18,166 @@
   await document.fonts.load('600 40px Fredoka');
   const c = document.getElementById('c');
   const g = c.getContext('2d');
-  const W = 1600, H = 1000, CX = 800, CY = 470;
+  const W = 1600, H = 1000, CX = 800, CY = 500;
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
-  // a warm burst
-  const bg = g.createRadialGradient(CX, CY, 40, CX, CY, 1000);
-  bg.addColorStop(0, '#f39a3a');
-  bg.addColorStop(0.35, '#8a3f12');
-  bg.addColorStop(1, '#1c0d06');
+  // a warm glow and soft rays
+  const bg = g.createRadialGradient(CX, CY, 30, CX, CY, 1050);
+  bg.addColorStop(0, '#f2a14a');
+  bg.addColorStop(0.32, '#9a4a16');
+  bg.addColorStop(1, '#1d0e07');
   g.fillStyle = bg;
   g.fillRect(0, 0, W, H);
   g.save();
   g.translate(CX, CY);
-  for (let i = 0; i < 36; i++) {
-    g.rotate((Math.PI * 2) / 36);
-    g.fillStyle = i % 2 ? 'rgba(255,190,110,0.07)' : 'rgba(0,0,0,0.06)';
+  for (let i = 0; i < 30; i++) {
+    g.rotate((Math.PI * 2) / 30);
+    g.fillStyle = i % 2 ? 'rgba(255,200,130,0.06)' : 'rgba(0,0,0,0.05)';
     g.beginPath();
     g.moveTo(0, 0);
-    g.lineTo(1400, -60);
-    g.lineTo(1400, 60);
+    g.lineTo(1400, -80);
+    g.lineTo(1400, 80);
     g.fill();
   }
   g.restore();
 
-  // flecks of light
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 90; i++) {
-    const x = rnd() * W, y = rnd() * H, s = 3 + rnd() * 7;
-    g.fillStyle = `rgba(255, ${190 + rnd() * 50}, 90, ${0.25 + rnd() * 0.5})`;
-    g.fillRect(x, y, s, s);
+  // dust
+  for (let i = 0; i < 120; i++) {
+    const r = 1 + rnd() * 3.5;
+    g.fillStyle = `rgba(255, ${200 + rnd() * 40}, 120, ${0.2 + rnd() * 0.5})`;
+    g.beginPath();
+    g.arc(rnd() * W, rnd() * H, r, 0, Math.PI * 2);
+    g.fill();
   }
 
-  // speed lines behind the potato, to the left
-  g.strokeStyle = 'rgba(255, 220, 160, 0.35)';
-  g.lineCap = 'round';
-  for (let i = 0; i < 9; i++) {
-    const y = CY - 150 + i * 38;
-    g.lineWidth = 6 + (i % 3) * 3;
+  // a smooth potato: a lumpy oval with soft shading and a few eyes
+  function potato(x, y, w, h, angle, { blur = 0, alpha = 1, face = false } = {}) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(angle);
+    g.globalAlpha = alpha;
+    if (blur) g.filter = `blur(${blur}px)`;
+    // the outline: an oval nudged in and out
+    const pts = 40;
+    const bumps = [0.035, -0.015, 0.012, -0.008, 0, 0].map((a) => a * (0.6 + rnd() * 0.8));
     g.beginPath();
-    g.moveTo(220 + (i % 4) * 50, y);
-    g.lineTo(540 - (i % 3) * 30, y);
+    for (let i = 0; i <= pts; i++) {
+      const t = (i / pts) * Math.PI * 2;
+      const k = 1 + bumps.reduce((s, a, j) => s + a * Math.sin(t * (j + 2) + j), 0);
+      const px = Math.cos(t) * (w / 2) * k;
+      const py = Math.sin(t) * (h / 2) * k;
+      i ? g.lineTo(px, py) : g.moveTo(px, py);
+    }
+    g.closePath();
+    g.shadowColor = 'rgba(0,0,0,0.45)';
+    g.shadowBlur = 40;
+    g.shadowOffsetY = 18;
+    const skin = g.createRadialGradient(-w * 0.18, -h * 0.22, w * 0.05, 0, 0, Math.max(w, h) * 0.62);
+    skin.addColorStop(0, '#f3d39a');
+    skin.addColorStop(0.55, '#d3a265');
+    skin.addColorStop(1, '#8d5a2b');
+    g.fillStyle = skin;
+    g.fill();
+    g.shadowColor = 'transparent';
+    // eyes of the potato
+    for (let i = 0; i < 5; i++) {
+      const ex = (rnd() - 0.5) * w * 0.6, ey = (rnd() - 0.5) * h * 0.6;
+      g.fillStyle = 'rgba(110, 66, 28, 0.55)';
+      g.beginPath();
+      g.ellipse(ex, ey, w * 0.022, w * 0.014, rnd() * 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    if (face) {
+      g.fillStyle = '#3a210e';
+      for (const s of [-1, 1]) {
+        g.beginPath();
+        g.ellipse(s * w * 0.14, -h * 0.06, w * 0.035, h * 0.06, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.strokeStyle = '#3a210e';
+      g.lineWidth = w * 0.03;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.arc(0, h * 0.08, w * 0.12, 0.2 * Math.PI, 0.8 * Math.PI);
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  // letters flying past, like keys being hit
+  function letter(ch, x, y, size, angle, alpha, blur = 0) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(angle);
+    g.globalAlpha = alpha;
+    if (blur) g.filter = `blur(${blur}px)`;
+    g.font = `700 ${size}px "JetBrains Mono"`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#fff1dc';
+    g.shadowColor = 'rgba(255, 170, 80, 0.8)';
+    g.shadowBlur = 24;
+    g.fillText(ch, 0, 0);
+    g.restore();
+  }
+  // motion streaks behind a letter
+  function streak(x, y, len, alpha) {
+    const s = g.createLinearGradient(x - len, y, x, y);
+    s.addColorStop(0, 'rgba(255, 230, 190, 0)');
+    s.addColorStop(1, `rgba(255, 230, 190, ${alpha})`);
+    g.strokeStyle = s;
+    g.lineWidth = 5;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(x - len, y);
+    g.lineTo(x, y);
     g.stroke();
   }
 
-  // a pixel potato, running
-  const P = 22; // pixel size
-  const potato = [
-    '.....######.....',
-    '...##########...',
-    '..############..',
-    '.##############.',
-    '.##############.',
-    '################',
-    '################',
-    '################',
-    '################',
-    '.##############.',
-    '.##############.',
-    '..############..',
-    '...##########...',
-    '.....######.....',
-  ];
-  const ox = CX - 8 * P, oy = CY - 7 * P - 40;
+  // far away: small blurry potatoes and letters
+  potato(170, 190, 120, 90, 0.5, { blur: 5, alpha: 0.55 });
+  potato(1440, 840, 140, 105, -0.4, { blur: 5, alpha: 0.5 });
+  potato(1470, 160, 100, 78, 1.1, { blur: 6, alpha: 0.45 });
+  const far = 'qwertyuiopasdfghjklzxcvbnm';
+  for (let i = 0; i < 26; i++) {
+    letter(far[i], rnd() * W, rnd() * H, 30 + rnd() * 30, (rnd() - 0.5) * 0.8, 0.18 + rnd() * 0.2, 2.5);
+  }
+
+  // the middle: letters streaming toward the big potato
+  const word = 'PEEL';
+  const mid = [['p', 360, 330, 92, -0.2], ['o', 1170, 300, 84, 0.25], ['t', 300, 690, 88, 0.15], ['a', 1240, 700, 96, -0.18], ['k', 520, 180, 64, 0.3], ['y', 1060, 840, 70, -0.25], ['s', 1330, 470, 60, 0.1]];
+  for (const [ch, x, y, s, a] of mid) {
+    streak(x - s * 0.4, y, 160 + s, 0.35);
+    letter(ch, x, y, s, a, 0.95);
+  }
+
+  // the stars: three potatoes, one in front, the big one with a face
+  potato(560, 600, 230, 175, -0.5);
+  potato(1060, 560, 200, 150, 0.45);
+  potato(CX, CY - 30, 360, 290, -0.12, { face: true });
+
+  // a words-a-minute reading, small and to the side
   g.save();
-  g.shadowColor = 'rgba(0,0,0,0.45)';
-  g.shadowBlur = 40;
-  g.shadowOffsetY = 18;
-  potato.forEach((row, r) => [...row].forEach((ch, col) => {
-    if (ch !== '#') return;
-    const light = (14 - r) / 14 * 0.6 + (16 - col) / 16 * 0.4;
-    const tone = Math.round(150 + light * 70);
-    g.fillStyle = `rgb(${tone + 30}, ${tone - 10}, ${tone - 80})`;
-    g.fillRect(ox + col * P, oy + r * P, P, P);
-  }));
-  g.restore();
-  // spots
-  g.fillStyle = '#7a4c22';
-  for (const [col, r] of [[4, 3], [11, 5], [6, 9], [12, 10], [3, 7]]) g.fillRect(ox + col * P, oy + r * P, P, P);
-  // a face, focused
-  g.fillStyle = '#2b1709';
-  g.fillRect(ox + 5 * P, oy + 5 * P, P, P * 2);
-  g.fillRect(ox + 10 * P, oy + 5 * P, P, P * 2);
-  g.fillRect(ox + 6 * P, oy + 9 * P, P * 4, P);
-  // a headband
-  g.fillStyle = '#d93b2b';
-  g.fillRect(ox + 1 * P, oy + 2 * P, 14 * P, P);
-  g.fillRect(ox - 2 * P, oy + 2 * P, 3 * P, P * 0.8);
-  g.fillRect(ox - 3 * P, oy + 3 * P, 2 * P, P * 0.8);
-
-  // keys
-  function key(x, y, label, w = 110, pressed = false) {
-    const h = 104;
-    g.save();
-    g.shadowColor = 'rgba(0,0,0,0.5)';
-    g.shadowBlur = 24;
-    g.shadowOffsetY = pressed ? 4 : 12;
-    g.fillStyle = '#4d2f1b';
-    roundRect(x, y + 12, w, h, 18);
-    g.fill();
-    g.restore();
-    const top = g.createLinearGradient(0, y, 0, y + h);
-    top.addColorStop(0, pressed ? '#ffcf8a' : '#fff4e2');
-    top.addColorStop(1, pressed ? '#f0a24e' : '#e9d2b4');
-    g.fillStyle = top;
-    roundRect(x, y + (pressed ? 8 : 0), w, h - 6, 18);
-    g.fill();
-    g.fillStyle = '#3a2210';
-    g.font = '700 50px "JetBrains Mono"';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(label, x + w / 2, y + (pressed ? 8 : 0) + (h - 6) / 2 + 2);
-  }
-  function roundRect(x, y, w, h, r) {
-    g.beginPath();
-    g.moveTo(x + r, y);
-    g.arcTo(x + w, y, x + w, y + h, r);
-    g.arcTo(x + w, y + h, x, y + h, r);
-    g.arcTo(x, y + h, x, y, r);
-    g.arcTo(x, y, x + w, y, r);
-    g.closePath();
-  }
-  const keysY = 690;
-  const word = ['P', 'E', 'E', 'L'];
-  const kx = CX - (word.length * 130 - 20) / 2;
-  word.forEach((ch, i) => key(kx + i * 130, keysY, ch, 110, i === 2));
-  key(170, keysY + 40, 'T', 110);
-  key(1320, keysY + 40, 'Y', 110);
-
-  // the passage being typed
-  const line = 'The farmer peeled forty potatoes';
-  g.font = '700 46px "JetBrains Mono"';
-  g.textAlign = 'left';
-  g.textBaseline = 'alphabetic';
-  const cw = g.measureText('M').width;
-  const lx = CX - (line.length * cw) / 2;
-  const ly = 150;
-  g.fillStyle = 'rgba(28, 13, 6, 0.55)';
-  roundRect(lx - 30, ly - 62, line.length * cw + 60, 92, 22);
+  g.translate(1205, 175);
+  g.rotate(-0.06);
+  g.fillStyle = 'rgba(28, 12, 5, 0.5)';
+  g.beginPath();
+  g.roundRect(-150, -62, 300, 124, 28);
   g.fill();
-  [...line].forEach((ch, i) => {
-    g.fillStyle = i < 17 ? '#fff4e2' : i === 17 ? '#ff6b5b' : 'rgba(255, 228, 196, 0.45)';
-    if (i === 17) {
-      g.fillStyle = 'rgba(255, 90, 70, 0.35)';
-      g.fillRect(lx + i * cw, ly - 44, cw, 58);
-      g.fillStyle = '#ffb3a8';
-    }
-    g.fillText(ch, lx + i * cw, ly);
-  });
-  g.fillStyle = '#ffcf8a';
-  g.fillRect(lx + 18 * cw - 2, ly - 46, 5, 62);
-
-  // words a minute
-  g.font = '600 64px Fredoka';
   g.textAlign = 'center';
-  g.fillStyle = '#ffe3b8';
-  g.fillText('82 wpm', 1250, 520);
+  g.fillStyle = '#ffe2b5';
+  g.font = '600 68px Fredoka';
+  g.fillText('94', -38, 22);
   g.font = '600 34px Fredoka';
-  g.fillStyle = 'rgba(255, 227, 184, 0.75)';
-  g.fillText('98% accuracy', 1250, 568);
+  g.fillStyle = 'rgba(255, 226, 181, 0.75)';
+  g.fillText('wpm', 62, 20);
+  g.restore();
+
+  // a few big letters up close, soft
+  letter('E', 150, 860, 150, -0.25, 0.55, 3);
+  letter('r', 1480, 610, 130, 0.3, 0.45, 3);
+  void word;
   document.title = 'ready';
 })();
 </script>
