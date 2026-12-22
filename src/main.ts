@@ -336,6 +336,14 @@ void site.online.then((online) => {
   if (online.linkedId) race.join(online.linkedId);
 });
 
+// The site says "pause" when the player leaves fullscreen (the game is covered then).
+// A solo run can't wait half-typed, so it starts over: the clock waits for the first key.
+// An online race keeps going.
+window.addEventListener('message', (event) => {
+  if (event.origin !== location.origin || typeof event.data !== 'string' || !event.data.includes('"pause"')) return;
+  if (current === 'play' && run && !run.over && run.startedAt !== null) startSolo(run.mode);
+});
+
 function stopSolo(): void {
   run = null;
   clearInterval(ticker);
