@@ -110,6 +110,7 @@ export function startRace(online: Online, view: TypingView, screens: Screens) {
     score = msg.score;
     typing = new Typing(msg.text);
     roundOver = false;
+    over = false; // a rematch starts here too
     pos = [0, 0];
     sent = -1;
     goAt = performance.now() + msg.countdownMs;
