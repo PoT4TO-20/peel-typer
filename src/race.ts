@@ -3,6 +3,7 @@
 // finished first; this side types and reports how far it got.
 
 import { Typing, wpm } from './core';
+import { showPeel } from './peel';
 import type { Online } from './site';
 import type { Screen } from './main';
 import type { TypingView } from './view';
@@ -45,8 +46,9 @@ export function startRace(online: Online, view: TypingView, screens: Screens) {
   function lobby(title: string, text: string, opts: { invite?: boolean; result?: boolean; rematch?: boolean } = {}): void {
     screens.showScreen('lobby');
     $('#lobby-crumbs').textContent = `Online › ${rated ? 'Ranked' : 'Casual'}`;
-    $('#lobby-title').textContent = title.toUpperCase();
+    $('#lobby-title').textContent = title;
     $('#lobby-text').textContent = text;
+    $('.lobby').dataset.tone = opts.result ? (score[seat] > score[other()] ? 'win' : 'lose') : 'wait';
     $('#invite-box').hidden = !opts.invite;
     $('#match-result').hidden = !opts.result;
     $('#rematch-btn').hidden = !opts.rematch;
@@ -114,12 +116,15 @@ export function startRace(online: Online, view: TypingView, screens: Screens) {
     pos = [0, 0];
     sent = -1;
     goAt = performance.now() + msg.countdownMs;
+    document.body.dataset.race = 'on';
+    $('#hint').dataset.tone = '';
     screens.showScreen('play');
     $('#race-head').hidden = false;
     $('#restart-btn').hidden = true;
     $('#stat-time-label').textContent = 'seconds';
     $('#hint').textContent = 'Type the passage to the end before your opponent does.';
     view.show(typing);
+    showPeel(0);
     view.accepting = false;
     view.onKey = (key) => {
       if (!typing || roundOver) return;
@@ -152,7 +157,7 @@ export function startRace(online: Online, view: TypingView, screens: Screens) {
       const chars = lane === seat ? mine : pos[lane];
       const rank = online.rankText(ratings[lane]);
       $(`#lane-name-${s}`).textContent = `${lane === seat ? 'You' : nameOf(lane)}${rank ? ` · ${rank}` : ''}${lane !== seat && !connected[lane] && names[lane] ? ' (away)' : ''}`;
-      $(`#runner-${s}`).style.left = `calc(${Math.min(1, chars / len) * 100}% * 0.88)`;
+      $(`#road-${s}`).style.setProperty('--at', String(Math.min(1, chars / len)));
     }
   }
 
@@ -172,6 +177,7 @@ export function startRace(online: Online, view: TypingView, screens: Screens) {
       view.accepting = !typing.done;
       view.focus();
     }
+    showPeel(typing.correct / typing.text.length);
     const ms = now - goAt;
     $('#stat-time').textContent = String(Math.floor(ms / 1000));
     $('#stat-wpm').textContent = String(ms >= 1000 ? wpm(typing.correct, ms) : 0);
@@ -216,6 +222,7 @@ export function startRace(online: Online, view: TypingView, screens: Screens) {
         view.accepting = false;
         score = msg.score;
         const won = msg.winner === seat;
+        $('#hint').dataset.tone = won ? 'win' : 'lose';
         $('#hint').textContent = won ? 'You won the round! The next one starts in a moment.' : `${nameOf(other())} won the round. The next one starts in a moment.`;
         drawHead();
         break;

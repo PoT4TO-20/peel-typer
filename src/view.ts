@@ -17,6 +17,10 @@ export class TypingView {
   private spans: HTMLSpanElement[] = [];
   private typing: Typing | null = null;
   private shown = { len: 0, correct: 0 };
+  /** where each letter's line starts: measured once per passage and window size, so a key press measures nothing */
+  private tops: number[] = [];
+  private line = 0;
+  private scrolled = 0;
   /** while false, keys are dropped (countdown, finished) */
   accepting = false;
   onKey: Keyed = () => {};
@@ -36,6 +40,13 @@ export class TypingView {
     this.input.addEventListener('keydown', (e) => {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) e.preventDefault();
     });
+    // the lines break elsewhere in another width or font
+    const again = () => {
+      this.tops = [];
+      this.paint();
+    };
+    new ResizeObserver(again).observe(this.el);
+    document.fonts?.addEventListener('loadingdone', again);
     for (const type of ['focus', 'select', 'mouseup', 'keyup']) this.input.addEventListener(type, () => this.caretToEnd());
   }
 
@@ -59,8 +70,9 @@ export class TypingView {
     });
     this.el.append(...this.spans);
     this.input.value = '';
+    this.tops = [];
     this.shown = { len: 0, correct: 0 };
-    this.el.scrollTop = 0;
+    this.el.scrollTop = this.scrolled = 0;
     this.paint();
   }
 
@@ -101,12 +113,18 @@ export class TypingView {
       s.className = i < correct ? 'ok' : i < len ? 'bad' : i === len ? 'cur' : '';
     }
     this.shown = { len, correct };
-    const cur = this.spans[Math.min(len, this.spans.length - 1)];
-    if (cur) {
-      const line = parseFloat(getComputedStyle(this.el).lineHeight) || 30;
-      const top = cur.offsetTop - this.el.offsetTop;
-      const want = Math.max(0, top - line);
-      if (Math.abs(this.el.scrollTop - want) > 2) this.el.scrollTop = want;
-    }
+    if (!this.tops.length) this.measure();
+    const top = this.tops[Math.min(len, this.spans.length - 1)];
+    if (top === undefined) return;
+    const want = Math.max(0, top - this.line);
+    if (Math.abs(this.scrolled - want) > 2) this.el.scrollTop = this.scrolled = want;
+  }
+
+  private measure(): void {
+    if (!this.el.clientHeight) return; // not on the screen: when it is, the ResizeObserver says so
+    this.line = parseFloat(getComputedStyle(this.el).lineHeight) || 30;
+    const start = this.spans[0]?.offsetTop ?? 0;
+    this.tops = this.spans.map((s) => s.offsetTop - start);
+    this.scrolled = this.el.scrollTop;
   }
 }

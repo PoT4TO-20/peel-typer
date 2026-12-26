@@ -5,12 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Peel Typer</title>
   <link rel="icon" href="favicon.svg">
+  <!-- the site's shared look: colours, fonts and textures (public/games/shared/cavern.css) -->
+  <link rel="stylesheet" href="../shared/cavern.css" vite-ignore>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap">
 </head>
 <body data-state="menu">
   <!-- The top bar: the menus as tabs, like Minesweeper and Potato Stack -->
   <nav class="topbar" aria-label="Peel Typer">
-    <button type="button" class="tb-brand" data-tab="home" title="Home"><span class="tb-logo" aria-hidden="true">🥔</span><span class="tb-word">PEEL TYPER</span></button>
+    <button type="button" class="tb-brand" data-tab="home" title="Home"><span class="tb-logo" aria-hidden="true">🥔</span><span class="tb-word">Peel Typer</span></button>
     <div class="tb-tabs">
       <button type="button" class="tb-tab" data-tab="solo">Solo</button>
       <button type="button" class="tb-tab" data-tab="online" id="tab-online" hidden>Online</button>
@@ -18,17 +20,21 @@
     </div>
   </nav>
 
+  <!-- Behind everything: the kitchen corner of the cave, and on its worktop the potato that is
+       peeled as a run goes on (decoration only; art/kitchen.py makes both pictures) -->
+  <div id="kitchen" aria-hidden="true"><div class="k-view"><div id="peel" class="peel-pic"></div></div></div>
+
   <!-- The menus: the whole window under the top bar, letters and potatoes falling behind -->
   <div id="menus">
     <canvas id="menu-fall" aria-hidden="true"></canvas>
     <div class="menu-stage">
 
       <div class="screen home sq-screen" data-screen="home">
-        <h1 class="menu-logo">PEEL TYPER</h1>
+        <h1 class="menu-logo">Peel Typer</h1>
         <p class="menu-sub" id="best-line">Type the potato sentences as fast and as cleanly as you can.</p>
         <div class="sq-row">
           <button type="button" class="sq-btn" data-go="online" data-key="2" data-shape="key" id="home-online" hidden><span class="sq"><i></i><i></i><i></i><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><circle cx="18" cy="17" r="5.5"/><path d="M7 37a11 11 0 0 1 22 0z"/><circle cx="32" cy="15" r="4.5"/><path d="M29 25.5A9 9 0 0 1 41 34h-9"/></svg></span><span class="name">Online <kbd>2</kbd></span><span class="about">1v1 races: ranked, or with a friend</span></button>
-          <button type="button" class="sq-btn big" data-go="solo" data-key="1" data-shape="potato"><span class="sq"><i></i><i></i><i></i><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M18 12 37 24 18 36z"/></svg></span><span class="name">Solo <kbd>1</kbd></span><span class="about">30 seconds, 60 seconds, or a whole sack</span></button>
+          <button type="button" class="sq-btn big" data-go="solo" data-key="1" data-shape="potato"><span class="sq"><i></i><i></i><i></i><b class="peel-pic" aria-hidden="true"></b><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M18 12 37 24 18 36z"/></svg></span><span class="name">Solo <kbd>1</kbd></span><span class="about">30 seconds, 60 seconds, or a whole sack</span></button>
           <button type="button" class="sq-btn" data-go="boards" data-key="l" data-shape="key" id="home-boards" hidden><span class="sq"><i></i><i></i><i></i><svg class="ic" viewBox="0 0 48 48" aria-hidden="true"><path d="M16 9h16v9a8 8 0 0 1-16 0z"/><path d="M16 12h-5a5 5 0 0 0 5.5 7M32 12h5a5 5 0 0 1-5.5 7M24 26v6M18 32h12v6H18z"/></svg></span><span class="name">Leaderboards <kbd>L</kbd></span><span class="about">The fastest typists in every mode</span></button>
         </div>
         <dl class="help">
@@ -41,7 +47,7 @@
       <div class="screen solo sheet" data-screen="solo">
         <button type="button" class="back" data-go="home">Back <kbd>Esc</kbd></button>
         <p class="crumbs">Peel Typer › Solo</p>
-        <h2>SOLO</h2>
+        <h2>Solo</h2>
         <div class="levels">
           <button type="button" class="level" data-mode="t30" data-key="1">30 seconds <kbd>1</kbd><small data-best="t30">Type as much as you can</small></button>
           <button type="button" class="level" data-mode="t60" data-key="2">60 seconds <kbd>2</kbd><small data-best="t60">The classic test</small></button>
@@ -63,7 +69,8 @@
 
       <div class="screen lobby sheet" data-screen="lobby">
         <p class="crumbs" id="lobby-crumbs">Online</p>
-        <h2 id="lobby-title">ONLINE</h2>
+        <b class="peel-pic" aria-hidden="true"></b>
+        <h2 id="lobby-title">Online</h2>
         <p id="lobby-text"></p>
         <div id="invite-box" class="invite" hidden>
           <input id="invite-link" readonly aria-label="Invite link">
@@ -79,14 +86,22 @@
       </div>
 
       <div class="screen result sheet" data-screen="result">
+        <b class="peel-pic done" aria-hidden="true"></b>
         <p class="crumbs" id="res-crumbs">Solo</p>
-        <h2>RESULT</h2>
+        <h2 id="res-title">Result</h2>
         <div class="big-wpm"><span id="res-wpm">0</span><small>words a minute</small></div>
-        <p class="res-line"><span id="res-acc"></span> · <span id="res-chars"></span></p>
+        <div class="cards">
+          <div class="card"><b id="res-acc"></b><span>Accuracy</span></div>
+          <div class="card"><b id="res-chars"></b><span>Letters</span></div>
+          <div class="card"><b id="res-time"></b><span>Time</span></div>
+          <div class="card"><b id="res-best"></b><span>Your best</span></div>
+        </div>
         <canvas id="spark" width="600" height="110" aria-label="Words a minute over the run"></canvas>
         <p class="note" id="res-note"></p>
-        <button type="button" class="main" id="again-btn">↻ Again <kbd>Enter</kbd></button>
-        <button type="button" id="res-menu-btn">Menu <kbd>Esc</kbd></button>
+        <div class="two">
+          <button type="button" id="res-menu-btn">Menu <kbd>Esc</kbd></button>
+          <button type="button" class="main" id="again-btn">↻ Again <kbd>Enter</kbd></button>
+        </div>
       </div>
 
       <!-- the leaderboards, as in Minesweeper: switches, then the top three on a podium -->
@@ -104,8 +119,8 @@
       <div id="race-head" hidden>
         <div class="race-score"><span id="race-round"></span><span id="race-score"></span></div>
         <div class="track">
-          <div class="lane"><span class="lane-name" id="lane-name-0"></span><span class="road"><span class="runner" id="runner-0">🥔</span></span></div>
-          <div class="lane"><span class="lane-name" id="lane-name-1"></span><span class="road"><span class="runner" id="runner-1">🥔</span></span></div>
+          <div class="lane you"><span class="lane-name" id="lane-name-0"></span><span class="road" id="road-0"><span class="runner" id="runner-0">🥔</span></span></div>
+          <div class="lane"><span class="lane-name" id="lane-name-1"></span><span class="road" id="road-1"><span class="runner" id="runner-1">🥔</span></span></div>
         </div>
       </div>
       <div class="stats">
