@@ -1,6 +1,7 @@
 import './style.css';
 import { MAX_LOG_KEYS, MIN_ACCURACY, MODES, Typing, modePassage, replayRun, wpm, type KeyLog, type Mode } from './core';
 import { startFall } from './fall';
+import { showPeel } from './peel';
 import { startRace } from './race';
 import { boardTabs, connectSite, scoreMessage, type GameBoards } from './site';
 import { TypingView } from './view';
@@ -85,6 +86,8 @@ export function startSolo(m: Mode = mode): void {
   pickMode(m);
   const seed = newSeed();
   run = { mode: m, seed, typing: new Typing(modePassage(m, seed)), startedAt: null, keys: '', times: [], samples: [], over: false };
+  document.body.dataset.race = '';
+  $('#hint').dataset.tone = '';
   $('#race-head').hidden = true;
   $('#restart-btn').hidden = false;
   $('#countdown').hidden = true;
@@ -92,6 +95,7 @@ export function startSolo(m: Mode = mode): void {
   $('#stat-time-label').textContent = MODES[m].ms ? 'seconds left' : 'seconds';
   showScreen('play');
   view.show(run.typing);
+  showPeel(0);
   view.accepting = true;
   view.onKey = soloKey;
   updateStats();
@@ -137,9 +141,18 @@ function updateStats(): void {
   if (!r) return;
   const ms = elapsed(r);
   const limit = MODES[r.mode].ms;
-  $('#stat-time').textContent = String(limit ? Math.max(0, Math.ceil((limit - ms) / 1000)) : Math.floor(ms / 1000));
-  $('#stat-wpm').textContent = String(ms >= 1000 ? wpm(r.typing.correct, ms) : 0);
-  $('#stat-acc').textContent = `${r.typing.accuracy}%`;
+  setText(statTime, String(limit ? Math.max(0, Math.ceil((limit - ms) / 1000)) : Math.floor(ms / 1000)));
+  setText(statWpm, String(ms >= 1000 ? wpm(r.typing.correct, ms) : 0));
+  setText(statAcc, `${r.typing.accuracy}%`);
+  showPeel(limit ? ms / limit : r.typing.correct / r.typing.text.length);
+}
+
+const statTime = $('#stat-time');
+const statWpm = $('#stat-wpm');
+const statAcc = $('#stat-acc');
+/** writes a number only when it's another one: this runs on every key */
+function setText(el: HTMLElement, text: string): void {
+  if (el.textContent !== text) el.textContent = text;
 }
 
 function finish(): void {
@@ -154,7 +167,7 @@ function finish(): void {
   const ms = limit ?? (r.times[r.times.length - 1] || 1);
   const result = 'problem' in checked ? { wpm: wpm(r.typing.correct, ms), accuracy: r.typing.accuracy } : checked;
   const best = bests()[r.mode] ?? 0;
-  showResult(r, result.wpm, result.accuracy, ms);
+  showResult(r, result.wpm, result.accuracy, ms, 'problem' in checked ? best : Math.max(best, checked.wpm), !('problem' in checked) && best > 0 && checked.wpm > best);
 
   const note = $('#res-note');
   note.textContent = '';
@@ -172,10 +185,14 @@ function finish(): void {
   saveBest(r.mode, checked.wpm);
 }
 
-function showResult(r: Run, w: number, accuracy: number, ms: number): void {
+function showResult(r: Run, w: number, accuracy: number, ms: number, best: number, record: boolean): void {
   $('#res-wpm').textContent = String(w);
-  $('#res-acc').textContent = `${accuracy}% accuracy`;
-  $('#res-chars').textContent = `${r.typing.correct} letters in ${(ms / 1000).toFixed(1)} s`;
+  $('#res-acc').textContent = `${accuracy}%`;
+  $('#res-chars').textContent = String(r.typing.correct);
+  $('#res-time').textContent = `${(ms / 1000).toFixed(1)} s`;
+  $('#res-best').textContent = best ? `${best} wpm` : '–';
+  $('#res-title').textContent = record ? 'New best!' : 'Result';
+  $('.result').classList.toggle('record', record);
   $('#res-crumbs').textContent = `Solo › ${MODES[r.mode].label}`;
   boardStart = MODES[r.mode].board;
   showScreen('result');
@@ -193,15 +210,29 @@ function drawSpark(samples: number[]): void {
   const g = canvas.getContext('2d')!;
   g.scale(dpr, dpr);
   const css = getComputedStyle(document.documentElement);
-  const max = Math.max(20, ...samples) * 1.15;
+  const accent = css.getPropertyValue('--accent').trim() || '#ffa35c';
+  const muted = css.getPropertyValue('--muted').trim() || '#b8a48c';
+  // a line for every 20, 50 or 100 words a minute, with its number
+  const top = Math.max(20, ...samples) * 1.12;
+  const step = [10, 20, 50, 100].find((n) => top / n <= 4) ?? 100;
+  const left = 40;
+  const right = 14;
   const pad = 12;
-  const x = (i: number) => pad + (samples.length < 2 ? (w - 2 * pad) / 2 : (i / (samples.length - 1)) * (w - 2 * pad));
-  const y = (v: number) => h - pad - (v / max) * (h - 2 * pad);
-  const accent = css.getPropertyValue('--accent').trim() || '#ffa940';
+  const x = (i: number) => left + (samples.length < 2 ? (w - left - right) / 2 : (i / (samples.length - 1)) * (w - left - right));
+  const y = (v: number) => h - pad - (v / top) * (h - 2 * pad);
+  g.font = "600 12px Onest, sans-serif";
+  g.textAlign = 'right';
+  g.textBaseline = 'middle';
+  for (let v = 0; v <= top; v += step) {
+    g.fillStyle = 'rgba(255, 226, 180, 0.12)';
+    g.fillRect(left, Math.round(y(v)), w - left - right, 1);
+    g.fillStyle = muted;
+    g.fillText(String(v), left - 8, y(v));
+  }
   // a soft fill under the line
   if (samples.length > 1) {
     const fill = g.createLinearGradient(0, pad, 0, h);
-    fill.addColorStop(0, `${accent}55`);
+    fill.addColorStop(0, `${accent}66`);
     fill.addColorStop(1, `${accent}00`);
     g.fillStyle = fill;
     g.beginPath();
@@ -215,8 +246,12 @@ function drawSpark(samples: number[]): void {
   g.lineJoin = 'round';
   g.beginPath();
   samples.forEach((v, i) => (i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v))));
-  if (samples.length === 1) g.arc(x(0), y(samples[0]), 2, 0, Math.PI * 2);
   g.stroke();
+  // where the run ended
+  g.fillStyle = '#fff1dc';
+  g.beginPath();
+  g.arc(x(samples.length - 1), y(samples[samples.length - 1]), 4.5, 0, Math.PI * 2);
+  g.fill();
 }
 
 // ── Personal bests (this browser) ────────────────────────

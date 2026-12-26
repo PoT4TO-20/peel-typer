@@ -32,13 +32,14 @@ export function startFall(canvas: HTMLCanvasElement): { run(on: boolean): void }
       spin: (Math.random() - 0.5) * 0.6,
       angle: Math.random() * Math.PI * 2,
       size: potato ? 14 + Math.random() * 14 : 16 + Math.random() * 22,
-      alpha: 0.07 + Math.random() * 0.16,
+      alpha: potato ? 0.3 + Math.random() * 0.25 : 0.1 + Math.random() * 0.2,
       letter: potato ? null : LETTERS[Math.floor(Math.random() * LETTERS.length)],
     };
   };
 
   const resize = () => {
-    const dpr = window.devicePixelRatio || 1;
+    if (!canvas.clientWidth) return; // hidden during a run: keep what's falling
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
     w = canvas.clientWidth;
     h = canvas.clientHeight;
     canvas.width = Math.round(w * dpr);
@@ -49,18 +50,8 @@ export function startFall(canvas: HTMLCanvasElement): { run(on: boolean): void }
     bits.length = Math.min(bits.length, want);
   };
 
-  const potato = (b: Bit) => {
-    g.beginPath();
-    g.ellipse(0, 0, b.size, b.size * 0.75, 0, 0, Math.PI * 2);
-    g.fillStyle = '#e0b276';
-    g.fill();
-    g.fillStyle = '#7a4c22';
-    for (const [dx, dy] of [[-0.35, -0.2], [0.3, 0.15], [-0.05, 0.35]]) {
-      g.beginPath();
-      g.arc(b.size * dx, b.size * dy, b.size * 0.08, 0, Math.PI * 2);
-      g.fill();
-    }
-  };
+  const art = potatoPicture();
+  const potato = (b: Bit) => g.drawImage(art, -b.size * 1.3, -b.size * 0.86, b.size * 2.6, b.size * 1.72);
 
   const draw = (t: number) => {
     const dt = Math.min(0.05, (t - last) / 1000 || 0);
@@ -80,7 +71,7 @@ export function startFall(canvas: HTMLCanvasElement): { run(on: boolean): void }
         g.font = `700 ${b.size}px "JetBrains Mono", monospace`;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
-        g.fillStyle = '#f3ece4';
+        g.fillStyle = '#ffe9c9';
         g.fillText(b.letter, 0, 0);
       } else potato(b);
       g.restore();
@@ -99,4 +90,32 @@ export function startFall(canvas: HTMLCanvasElement): { run(on: boolean): void }
       }
     },
   };
+}
+
+/** a small potato lit from the upper left, with a few eyes */
+function potatoPicture(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 120;
+  c.height = 96;
+  const g = c.getContext('2d')!;
+  g.beginPath();
+  g.moveTo(34, 12);
+  g.bezierCurveTo(62, -2, 104, 14, 113, 40);
+  g.bezierCurveTo(120, 66, 94, 90, 62, 90);
+  g.bezierCurveTo(28, 91, 4, 76, 6, 48);
+  g.bezierCurveTo(8, 30, 18, 19, 34, 12);
+  g.closePath();
+  const light = g.createRadialGradient(42, 26, 4, 58, 46, 66);
+  light.addColorStop(0, '#d9ab6c');
+  light.addColorStop(0.45, '#a06c37');
+  light.addColorStop(1, '#3b200c');
+  g.fillStyle = light;
+  g.fill();
+  g.fillStyle = 'rgba(58, 30, 10, 0.55)';
+  for (const [x, y, r] of [[44, 36, 2.6], [88, 46, 2.2], [58, 68, 2.6]]) {
+    g.beginPath();
+    g.ellipse(x, y, r * 1.9, r * 0.8, -0.4, 0, Math.PI * 2);
+    g.fill();
+  }
+  return c;
 }
